@@ -18,6 +18,8 @@ import carrierRoutes from './routes/carrier.routes';
 import businessRoutes from './routes/business.routes';
 import parkingRoutes from './routes/parking.routes';
 import driverFleetRoutes from './routes/driverFleet.routes';
+import fuelPricesRoutes from './routes/fuelPrices.routes';
+import vehicleCatalogRoutes from './routes/vehicleCatalog.routes';
 import { busRoutes } from './buses';
 import { trainRoutes } from './trains';
 import { flightRoutes } from './flights';
@@ -143,6 +145,8 @@ app.use('/api/buses', busRoutes);
 app.use('/api/trains', trainRoutes);
 app.use('/api/flights', flightRoutes);
 app.use('/api/health', healthRoutes);
+app.use('/api/fuel-prices', fuelPricesRoutes);
+app.use('/api/vehicles', vehicleCatalogRoutes);
 
 
 // User Profile & Account Settings APIs (Photo upload, Mobile, Password, Basic Info)
