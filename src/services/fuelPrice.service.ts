@@ -442,14 +442,14 @@ async function fetchCityPageOnline(
     const nearbyRaw = initial.nearByCity?.items || initial.nearbyCities?.items || [];
     const nearbyCities: RawCityPageRates['nearbyCities'] = Array.isArray(nearbyRaw)
       ? nearbyRaw
-          .map((nc: any) => ({
-            name: String(nc.cityName || nc.name || ''),
-            slug: String(nc.slug || slugifyLocation(nc.cityName || nc.name || '')),
-            petrol: parseINR(nc.petrolPrice || nc.petrol),
-            diesel: parseINR(nc.dieselPrice || nc.diesel),
-            cng: parseINR(nc.cngPrice || nc.cng)
-          }))
-          .filter((nc) => Boolean(nc.name))
+        .map((nc: any) => ({
+          name: String(nc.cityName || nc.name || ''),
+          slug: String(nc.slug || slugifyLocation(nc.cityName || nc.name || '')),
+          petrol: parseINR(nc.petrolPrice || nc.petrol),
+          diesel: parseINR(nc.dieselPrice || nc.diesel),
+          cng: parseINR(nc.cngPrice || nc.cng)
+        }))
+        .filter((nc) => Boolean(nc.name))
       : [];
 
     const result: RawCityPageRates = { petrol, diesel, cng, nearbyCities };
@@ -553,11 +553,11 @@ async function fetchLiveOsmStations(
               const fuels: string[] = isEv
                 ? ['CCS2 DC Fast', 'Type 2 AC']
                 : [
-                    'Petrol',
-                    'Diesel',
-                    ...(tags['fuel:cng'] === 'yes' ? ['CNG'] : []),
-                    ...(tags['fuel:lpg'] === 'yes' ? ['Auto LPG'] : [])
-                  ];
+                  'Petrol',
+                  'Diesel',
+                  ...(tags['fuel:cng'] === 'yes' ? ['CNG'] : []),
+                  ...(tags['fuel:lpg'] === 'yes' ? ['Auto LPG'] : [])
+                ];
 
               return {
                 id: `osm-${el.id}`,
@@ -873,8 +873,8 @@ export async function getLiveFuelPricesPayload(params: {
     syncedAtIST: today.timeLabel,
     monthName: today.monthName,
     source: master.isOnlineLive
-      ? 'Live Online (CarDekho) + SART Backend Engine'
-      : 'SART Backend Exact OMC Engine',
+      ? 'SART Backend Engine'
+      : 'SART Backend Engine',
     isOnlineLive: master.isOnlineLive,
     stationsLiveCount: liveCount,
     fetchedAt: master.fetchedAt,
