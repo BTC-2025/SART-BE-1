@@ -61,7 +61,7 @@ export const CAR_BRANDS_BACKEND: Record<string, BrandCatalogEntry> = {
   'Maruti Suzuki': {
     name: 'Maruti Suzuki',
     category: 'popular',
-    logo: 'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?auto=format&fit=crop&w=120&q=80',
+    logo: 'https://www.marutisuzuki.com/adobe/assets/urn:aaid:aem:0798c08c-7f19-4a77-833f-1fa451ee6d44/as/Saber-navigation-car-model.png?width=750&id=1&preferwebp=true',
     models: ['Alto', 'Alto 800', 'Alto K10', 'S-Presso', 'Wagon R', 'Celerio', 'Ignis', 'Swift', 'Baleno', 'Dzire', 'Ciaz', 'Brezza', 'Fronx', 'Grand Vitara', 'Ertiga', 'XL6', 'Eeco', 'Jimny', 'Invicto', 'Omni', 'Ritz', 'SX4', 'Zen Estilo']
   },
   'Hyundai': {

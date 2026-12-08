@@ -21,6 +21,7 @@ import driverFleetRoutes from './routes/driverFleet.routes';
 import fuelPricesRoutes from './routes/fuelPrices.routes';
 import vehicleCatalogRoutes from './routes/vehicleCatalog.routes';
 import sparesRoutes from './routes/spares.routes';
+import mechanicRoutes from './mechanics/mechanic.routes';
 import { busRoutes } from './buses';
 import { trainRoutes } from './trains';
 import { flightRoutes } from './flights';
@@ -149,6 +150,7 @@ app.use('/api/health', healthRoutes);
 app.use('/api/fuel-prices', fuelPricesRoutes);
 app.use('/api/vehicles', vehicleCatalogRoutes);
 app.use('/api/spares', sparesRoutes);
+app.use('/api/mechanics', mechanicRoutes);
 
 
 // User Profile & Account Settings APIs (Photo upload, Mobile, Password, Basic Info)
@@ -758,6 +760,15 @@ app.delete('/api/user/addresses/:id', async (req: any, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 });
+
+// Mount SART-BE-1-Admin (MongoDB + Admin/SuperAdmin routes)
+const connectAdminMongoDB = require('./admin/db');
+const adminAuthRoutes = require('./admin/Routes/route');
+const superAdminRoutes = require('./admin/superadmin/routes/index');
+
+connectAdminMongoDB();
+app.use('/', adminAuthRoutes);
+app.use('/superadmin', superAdminRoutes);
 
 server.listen(PORT, () => {
   console.log(`===============================================`);
