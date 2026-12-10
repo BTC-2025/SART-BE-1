@@ -122,11 +122,21 @@ router.get('/', async (req: Request, res: Response) => {
       transmission,
       availableOnly,
       search,
-      sort
+      sort,
+      partnerId,
+      ownerPhone
     } = req.query as Record<string, string | undefined>;
 
     let query = 'SELECT * FROM RentalVehicle WHERE 1=1';
     const params: any[] = [];
+
+    if (partnerId) {
+      query += ' AND partnerId = ?';
+      params.push(String(partnerId));
+    } else if (ownerPhone) {
+      query += ' AND ownerPhone = ?';
+      params.push(String(ownerPhone));
+    }
 
     // Check if user is using Live GPS / Current Location with 10-20 km range requirement
     const targetLoc = (location || city || '').trim();

@@ -60,6 +60,18 @@ async function ensureCarrierTables() {
       await prismaAny.$executeRawUnsafe(`ALTER TABLE CarrierVehicle ADD COLUMN status TEXT DEFAULT 'Available';`);
     } catch (e) { }
 
+    try {
+      await prismaAny.$executeRawUnsafe(`ALTER TABLE CarrierVehicle ADD COLUMN businessId TEXT;`);
+    } catch (e) { }
+
+    try {
+      await prismaAny.$executeRawUnsafe(`ALTER TABLE CarrierVehicle ADD COLUMN ownerPhone TEXT;`);
+    } catch (e) { }
+
+    try {
+      await prismaAny.$executeRawUnsafe(`ALTER TABLE CarrierVehicle ADD COLUMN ownerName TEXT;`);
+    } catch (e) { }
+
     await prismaAny.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS CarrierBooking (
         id TEXT PRIMARY KEY,
@@ -350,10 +362,18 @@ async function seedInitialCarrierVehicles() {
 router.get('/', async (req: Request, res: Response) => {
   await ensureCarrierTables();
   try {
-    const { mode, availableOnly, search } = req.query;
+    const { mode, availableOnly, search, businessId, ownerPhone } = req.query;
 
     let query = `SELECT * FROM CarrierVehicle WHERE 1=1`;
     const params: any[] = [];
+
+    if (businessId) {
+      query += ` AND businessId = ?`;
+      params.push(String(businessId));
+    } else if (ownerPhone) {
+      query += ` AND ownerPhone = ?`;
+      params.push(String(ownerPhone));
+    }
 
     if (mode && mode !== 'all') {
       query += ` AND mode = ?`;
@@ -642,19 +662,24 @@ router.post('/', async (req: Request, res: Response) => {
     const images = JSON.stringify(Array.isArray(data.images) && data.images.length > 0 ? data.images : [image]);
     const rating = parseFloat(data.rating) || 4.9;
     const verified = 1;
+    const businessId = data.businessId || data.ownerId || null;
+    const ownerPhone = data.ownerPhone || data.phone || null;
+    const ownerName = data.ownerName || data.businessName || null;
 
     await prismaAny.$executeRawUnsafe(`
       INSERT INTO CarrierVehicle (
         id, name, mode, category, type, brand, model, plate, regId, fuel, hub, location,
         year, units, payloadKg, maxPayload, weightUnit, containerSpace, volumeCapacity,
         isReefer, hasGps, isHazmat, ratePerKm, baseCharge, advancePercent, deposit,
-        pricingText, isAvailable, image, images, rating, verified
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        pricingText, isAvailable, image, images, rating, verified,
+        businessId, ownerPhone, ownerName
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
       id, name, mode, category, type, brand, model, plate, regId, fuel, hub, location,
       year, units, payloadKg, maxPayload, weightUnit, containerSpace, volumeCapacity,
       isReefer, hasGps, isHazmat, ratePerKm, baseCharge, advancePercent, deposit,
-      pricingText, isAvailable, image, images, rating, verified
+      pricingText, isAvailable, image, images, rating, verified,
+      businessId, ownerPhone, ownerName
     );
 
     res.status(201).json({

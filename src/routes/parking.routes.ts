@@ -54,6 +54,12 @@ async function ensureParkingTables() {
     try {
       await prismaAny.$executeRawUnsafe(`ALTER TABLE ParkingSpot ADD COLUMN bookingDetails TEXT;`);
     } catch (e) { }
+    try {
+      await prismaAny.$executeRawUnsafe(`ALTER TABLE ParkingSpot ADD COLUMN businessId TEXT;`);
+    } catch (e) { }
+    try {
+      await prismaAny.$executeRawUnsafe(`ALTER TABLE ParkingSpot ADD COLUMN ownerPhone TEXT;`);
+    } catch (e) { }
 
     await prismaAny.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS ParkingBooking (
@@ -88,10 +94,18 @@ async function ensureParkingTables() {
 router.get('/spots', async (req: Request, res: Response) => {
   await ensureParkingTables();
   try {
-    const { city, state, vehicleType, search, lat, lng } = req.query;
+    const { city, state, vehicleType, search, lat, lng, businessId, ownerPhone } = req.query;
 
     let query = `SELECT * FROM ParkingSpot WHERE 1=1`;
     const params: any[] = [];
+
+    if (businessId) {
+      query += ` AND businessId = ?`;
+      params.push(String(businessId));
+    } else if (ownerPhone) {
+      query += ` AND ownerPhone = ?`;
+      params.push(String(ownerPhone));
+    }
 
     if (city && city !== 'All') {
       query += ` AND LOWER(city) LIKE ?`;
@@ -175,9 +189,11 @@ router.post('/spots', async (req: Request, res: Response) => {
     const data = req.body;
     const id = data.id || `PRK-${Date.now()}`;
     const spotName = data.spotName || 'Commercial Parking Yard';
-    const partnerId = data.partnerId || 'partner_1';
+    const businessId = data.businessId || data.ownerId || null;
+    const partnerId = data.partnerId || businessId || 'partner_1';
     const ownerName = data.ownerName || 'SART Parking Partner';
-    const primaryMobile = data.primaryMobile || '';
+    const ownerPhone = data.ownerPhone || data.primaryMobile || null;
+    const primaryMobile = data.primaryMobile || ownerPhone || '';
     const altMobile = data.altMobile || '';
     const spaceType = data.spaceType || 'Open Yard';
     const doorNo = data.doorNo || '';
@@ -225,15 +241,15 @@ router.post('/spots', async (req: Request, res: Response) => {
         lat, lng, minHourlyRate, dailyRate, monthlyRate, pricingText, isAvailable,
         totalSlots, availableSlots, rating, reviewsCount, coverPhoto, photos,
         vehicleTypes, securityFeatures, operatingHours, gateInstructions,
-        bookingMode, cancellationPolicy, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        bookingMode, cancellationPolicy, businessId, ownerPhone, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     `,
       id, spotName, partnerId, ownerName, primaryMobile, altMobile, spaceType,
       doorNo, streetName, locality, city, state, pincode, pincodePlace, landmark,
       lat, lng, minHourlyRate, dailyRate, monthlyRate, pricingText, 1,
       Number(data.totalSlots) || 45, Number(data.availableSlots) || 35, 4.8, 12, coverPhoto,
       photosJson, vehicleTypesJson, securityFeaturesJson, operatingHours, gateInstructions,
-      bookingMode, cancellationPolicy
+      bookingMode, cancellationPolicy, businessId, ownerPhone
     );
 
     res.json({ success: true, message: 'Parking spot created successfully', id });
@@ -249,9 +265,11 @@ router.put('/spots/:id', async (req: Request, res: Response) => {
     const { id } = req.params;
     const data = req.body;
     const spotName = data.spotName || 'Commercial Parking Yard';
-    const partnerId = data.partnerId || 'partner_1';
+    const businessId = data.businessId || data.ownerId || null;
+    const partnerId = data.partnerId || businessId || 'partner_1';
     const ownerName = data.ownerName || 'SART Parking Partner';
-    const primaryMobile = data.primaryMobile || '';
+    const ownerPhone = data.ownerPhone || data.primaryMobile || null;
+    const primaryMobile = data.primaryMobile || ownerPhone || '';
     const altMobile = data.altMobile || '';
     const spaceType = data.spaceType || 'Open Yard';
     const doorNo = data.doorNo || '';
@@ -298,15 +316,15 @@ router.put('/spots/:id', async (req: Request, res: Response) => {
         lat, lng, minHourlyRate, dailyRate, monthlyRate, pricingText, isAvailable,
         totalSlots, availableSlots, rating, reviewsCount, coverPhoto, photos,
         vehicleTypes, securityFeatures, operatingHours, gateInstructions,
-        bookingMode, cancellationPolicy, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        bookingMode, cancellationPolicy, businessId, ownerPhone, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     `,
       id, spotName, partnerId, ownerName, primaryMobile, altMobile, spaceType,
       doorNo, streetName, locality, city, state, pincode, pincodePlace, landmark,
       lat, lng, minHourlyRate, dailyRate, monthlyRate, pricingText, 1,
       Number(data.totalSlots) || 45, Number(data.availableSlots) || 35, 4.8, 12, coverPhoto,
       photosJson, vehicleTypesJson, securityFeaturesJson, operatingHours, gateInstructions,
-      bookingMode, cancellationPolicy
+      bookingMode, cancellationPolicy, businessId, ownerPhone
     );
 
     res.json({ success: true, message: 'Parking spot updated successfully', id });

@@ -58,6 +58,9 @@ async function ensureDriverTables() {
       'monthlyRate REAL DEFAULT 18000',
       'outstationRate REAL DEFAULT 1800',
       'ratePerKm REAL DEFAULT 14',
+      'businessId TEXT',
+      'ownerPhone TEXT',
+      'ownerName TEXT',
       'baseCharge REAL DEFAULT 120',
       'advancePercent REAL DEFAULT 25'
     ];
@@ -77,10 +80,18 @@ async function ensureDriverTables() {
 router.get('/', async (req: Request, res: Response) => {
   await ensureDriverTables();
   try {
-    const { category, search, availableOnly } = req.query;
+    const { category, search, availableOnly, businessId, ownerPhone } = req.query;
 
     let query = `SELECT * FROM FleetDriver WHERE 1=1`;
     const params: any[] = [];
+
+    if (businessId) {
+      query += ` AND businessId = ?`;
+      params.push(String(businessId));
+    } else if (ownerPhone) {
+      query += ` AND ownerPhone = ?`;
+      params.push(String(ownerPhone));
+    }
 
     if (availableOnly === 'true' || availableOnly === '1') {
       query += ` AND isAvailable = 1`;
@@ -226,6 +237,9 @@ router.post('/', async (req: Request, res: Response) => {
     const location = address || 'Chennai / Vellore Logistics Hub';
     const plate = dlNumber;
     const regId = dlNumber;
+    const businessId = data.businessId || data.ownerId || null;
+    const ownerPhone = data.ownerPhone || null;
+    const ownerName = data.ownerName || null;
 
     await prismaAny.$executeRawUnsafe(`
       INSERT OR REPLACE INTO FleetDriver (
@@ -234,15 +248,17 @@ router.post('/', async (req: Request, res: Response) => {
         aadhaarNumber, aadhaarUploadName, panNumber, panUploadName, pccUploadName,
         emergencyContact, status, rating, isAvailable, mode, hourlyRate, dailyRate,
         weeklyRate, monthlyRate, outstationRate,
-        ratePerKm, baseCharge, advancePercent, hub, location, plate, regId, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ratePerKm, baseCharge, advancePercent, hub, location, plate, regId,
+        businessId, ownerPhone, ownerName, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     `,
       id, name, phone, dob, gender, address, pincode, image, photoFileName,
       eligibleVehiclesJson, cannotDriveListJson, drivingExperienceYears, dlNumber, dlUploadName,
       aadhaarNumber, aadhaarUploadName, panNumber, panUploadName, pccUploadName,
       emergencyContact, status, rating, isAvailable, mode, hourlyRate, dailyRate,
       weeklyRate, monthlyRate, outstationRate,
-      ratePerKm, baseCharge, advancePercent, hub, location, plate, regId
+      ratePerKm, baseCharge, advancePercent, hub, location, plate, regId,
+      businessId, ownerPhone, ownerName
     );
 
     res.json({
