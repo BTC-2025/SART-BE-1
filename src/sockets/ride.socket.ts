@@ -1,8 +1,71 @@
 import { Server as SocketIOServer } from 'socket.io';
+import jwt from 'jsonwebtoken';
+import { JWT_SECRET as CAPTAIN_JWT_SECRET } from '../middleware/auth';
+
+const PORTAL_JWT_SECRET = process.env.JWT_SECRET || 'sart_super_secret_jwt_key_2026';
 
 export const setupSocketHandlers = (io: SocketIOServer) => {
   io.on('connection', (socket) => {
     console.log(`[Socket.io] Client connected: ${socket.id}`);
+
+    // Auto-join role-based room from handshake token or auth payload
+    const authToken = socket.handshake.auth?.token;
+    if (authToken) {
+      let decoded: any = null;
+      for (const secret of [CAPTAIN_JWT_SECRET, PORTAL_JWT_SECRET]) {
+        try {
+          decoded = jwt.verify(String(authToken), secret);
+          if (decoded) break;
+        } catch {
+          // Try next secret
+        }
+      }
+      if (decoded) {
+        const role = String(decoded?.role || '').toUpperCase();
+        const userId = String(decoded?.id || decoded?._id || '');
+        const vehicleCategory = String(decoded?.vehicleCategory || '').toUpperCase();
+        const verificationStatus = String(decoded?.verificationStatus || '').toUpperCase();
+
+        if (role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'SUPERADMIN') {
+          socket.join('admins_all');
+        } else if (role === 'BUSINESS' && userId) {
+          socket.join(`business_${userId}`);
+        } else if (
+          (role === 'CAPTAIN' || role === 'DRIVER') &&
+          verificationStatus === 'APPROVED' &&
+          ['BIKE', 'AUTO', 'CAR'].includes(vehicleCategory)
+        ) {
+          socket.join(`captains_approved_${vehicleCategory}`);
+        }
+      }
+    }
+
+    socket.on(
+      'join_portal_room',
+      (payload: {
+        role?: string;
+        businessId?: string;
+        vehicleCategory?: string;
+        verificationStatus?: string;
+      }) => {
+        const role = String(payload?.role || '').toUpperCase();
+        if (role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'SUPERADMIN') {
+          socket.join('admins_all');
+        }
+        if (payload?.businessId) {
+          socket.join(`business_${payload.businessId}`);
+        }
+        const vehicleCategory = String(payload?.vehicleCategory || '').toUpperCase();
+        const verificationStatus = String(payload?.verificationStatus || '').toUpperCase();
+        if (
+          (role === 'CAPTAIN' || role === 'DRIVER') &&
+          verificationStatus === 'APPROVED' &&
+          ['BIKE', 'AUTO', 'CAR'].includes(vehicleCategory)
+        ) {
+          socket.join(`captains_approved_${vehicleCategory}`);
+        }
+      },
+    );
 
     // Join room for specific booking or ride
     socket.on('join_booking', (bookingId: string) => {

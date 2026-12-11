@@ -58,6 +58,7 @@ export interface BusinessNotification {
 }
 
 let businessNotifications: BusinessNotification[] = [];
+const dismissedNotificationKeys = new Set<string>();
 
 export function addBusinessNotification(notif: Omit<BusinessNotification, 'id' | 'read' | 'createdAt'>) {
   const newNotif: BusinessNotification = {
@@ -83,10 +84,14 @@ router.get('/notifications', async (req: Request, res: Response) => {
     `).catch(() => []);
 
     for (const cb of carrierBookings) {
-      const alreadyExists = businessNotifications.some(n => n.bookingId === cb.id || n.id === cb.id || n.id === `NOTIF-${cb.id}`);
+      const notifKey = `NOTIF-${cb.id}`;
+      if (dismissedNotificationKeys.has(cb.id) || dismissedNotificationKeys.has(notifKey)) {
+        continue;
+      }
+      const alreadyExists = businessNotifications.some(n => n.bookingId === cb.id || n.id === cb.id || n.id === notifKey);
       if (!alreadyExists) {
         businessNotifications.push({
-          id: `NOTIF-${cb.id}`,
+          id: notifKey,
           bookingId: cb.id,
           type: 'carrier_booking',
           badge: 'New Carrier Booking',
@@ -104,12 +109,12 @@ router.get('/notifications', async (req: Request, res: Response) => {
     }
   } catch (e) { }
 
-  const unreadCount = businessNotifications.filter(n => !n.read).length;
+  const activeNotifications = businessNotifications.filter(n => !n.read);
   res.json({
     success: true,
-    count: businessNotifications.length,
-    unreadCount,
-    data: businessNotifications
+    count: activeNotifications.length,
+    unreadCount: activeNotifications.length,
+    data: activeNotifications
   });
 });
 
@@ -160,28 +165,42 @@ router.post('/notifications', (req: Request, res: Response) => {
 
 // PATCH /api/business/notifications/mark-all-read
 router.patch('/notifications/mark-all-read', (req: Request, res: Response) => {
-  businessNotifications = businessNotifications.map(n => ({ ...n, read: true }));
+  businessNotifications.forEach((n) => {
+    if (n.id) dismissedNotificationKeys.add(n.id);
+    if (n.bookingId) dismissedNotificationKeys.add(n.bookingId);
+  });
+  businessNotifications = [];
   res.json({
     success: true,
-    message: 'All notifications marked as read',
+    message: 'All notifications cleared',
     unreadCount: 0
   });
 });
 
 // PATCH /api/business/notifications/:id/read
 router.patch('/notifications/:id/read', (req: Request, res: Response) => {
-  const { id } = req.params;
-  businessNotifications = businessNotifications.map(n => n.id === id ? { ...n, read: true } : n);
+  const id = String(req.params.id);
+  const target = businessNotifications.find(n => n.id === id || n.bookingId === id);
+  if (target) {
+    if (target.id) dismissedNotificationKeys.add(target.id);
+    if (target.bookingId) dismissedNotificationKeys.add(target.bookingId);
+  }
+  dismissedNotificationKeys.add(id);
+  businessNotifications = businessNotifications.filter(n => n.id !== id && n.bookingId !== id);
   const unreadCount = businessNotifications.filter(n => !n.read).length;
   res.json({
     success: true,
-    message: 'Notification marked as read',
+    message: 'Notification read and cleared',
     unreadCount
   });
 });
 
 // DELETE /api/business/notifications
 router.delete('/notifications', (req: Request, res: Response) => {
+  businessNotifications.forEach((n) => {
+    if (n.id) dismissedNotificationKeys.add(n.id);
+    if (n.bookingId) dismissedNotificationKeys.add(n.bookingId);
+  });
   businessNotifications = [];
   res.json({ success: true, message: 'All notifications cleared', unreadCount: 0 });
 });

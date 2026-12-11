@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../prisma';
 import { addBusinessNotification } from './business.routes';
+import { emitOrderEvent, normalizeCarrierToUnified } from '../services/unifiedOrderHelper';
 
 const router = Router();
 const prismaAny = prisma as any;
@@ -526,16 +527,19 @@ router.post('/bookings', async (req: Request, res: Response) => {
       });
     } catch (e) { }
 
+    const createdCarrierBooking = {
+      id, vehicleId, vehicleName, vehicleReg, mode, customerName, customerPhone,
+      senderType, senderGstin, senderEmail, receiverName, receiverPhone, receiverType, receiverGstin,
+      pickup, dropLoc, pickupAddress, deliveryAddress, pickupPincode, deliveryPincode,
+      pickupDate, pickupTime, goodsType, goodsCategory, cargoWeight, consignmentValue, ewayBillNumber,
+      distanceKm, weightKg, weightTons, totalPrice, advancePaid, remainingBalance, payMethod, status
+    };
+    emitOrderEvent('order:created', normalizeCarrierToUnified(createdCarrierBooking));
+
     res.status(201).json({
       success: true,
       message: 'Carrier booking created successfully',
-      booking: {
-        id, vehicleId, vehicleName, vehicleReg, mode, customerName, customerPhone,
-        senderType, senderGstin, senderEmail, receiverName, receiverPhone, receiverType, receiverGstin,
-        pickup, dropLoc, pickupAddress, deliveryAddress, pickupPincode, deliveryPincode,
-        pickupDate, pickupTime, goodsType, goodsCategory, cargoWeight, consignmentValue, ewayBillNumber,
-        distanceKm, weightKg, weightTons, totalPrice, advancePaid, remainingBalance, payMethod, status
-      }
+      booking: createdCarrierBooking
     });
   } catch (error: any) {
     console.error('Error creating carrier booking:', error);
@@ -581,6 +585,11 @@ router.patch('/bookings/:id/complete', async (req: Request, res: Response) => {
          OR (name IS NOT NULL AND ? != '' AND LOWER(name) LIKE ?)
     `, booking.vehicleId || '', vReg, vReg, vName, vName, `%${vName}%`);
 
+    emitOrderEvent(
+      'order:updated',
+      normalizeCarrierToUnified({ ...booking, status: 'DELIVERED' })
+    );
+
     res.json({
       success: true,
       message: 'Ride confirmed completed. Delivery notifications sent to sender and receiver mobiles.',
@@ -608,6 +617,7 @@ router.get('/:id', async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, message: 'Carrier vehicle not found' });
     }
     const v = result[0];
+
     res.json({
       success: true,
       vehicle: {

@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../prisma';
+import { emitOrderEvent, normalizeParkingSpotToUnified } from '../services/unifiedOrderHelper';
 
 const router = Router();
 const prismaAny = prisma as any;
@@ -355,6 +356,11 @@ router.patch('/spots/:id/booking', async (req: Request, res: Response) => {
       bookingDetailsJson,
       id
     );
+
+    if (isAvail === 0 && bookingDetailsJson) {
+      const unifiedParking = normalizeParkingSpotToUnified({ ...spot, bookingDetails: bookingDetailsJson });
+      if (unifiedParking) emitOrderEvent('order:created', unifiedParking);
+    }
 
     res.json({
       success: true,

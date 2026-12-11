@@ -11,13 +11,24 @@ export interface AuthenticatedRequest extends Request {
 }
 
 // 1. Generate JWT Token for Captain/Driver User
-export const signCaptainToken = (user: { id: string; role: string; phone?: string | null; name?: string | null }) => {
+export const signCaptainToken = (user: {
+  id: string;
+  role: string;
+  phone?: string | null;
+  name?: string | null;
+  email?: string | null;
+  vehicleCategory?: string | null;
+  verificationStatus?: string | null;
+}) => {
   return jwt.sign(
     {
       id: user.id,
-      role: user.role || 'driver',
+      role: user.role || 'CAPTAIN',
       phone: user.phone,
-      name: user.name
+      name: user.name,
+      email: user.email,
+      vehicleCategory: user.vehicleCategory,
+      verificationStatus: user.verificationStatus,
     },
     JWT_SECRET,
     { expiresIn: '30d' }
@@ -57,14 +68,22 @@ export const verifyJwtToken = (
   next();
 };
 
-// 3. Authorization Middleware — Check user role (e.g. 'driver', 'admin')
+// 3. Authorization Middleware — Check user role (e.g. 'driver', 'CAPTAIN', 'admin')
 export const authorizeRole = (allowedRoles: string[]) => {
+  const normalizedAllowed = new Set(allowedRoles.map((r) => r.toUpperCase()));
+  if (normalizedAllowed.has('DRIVER')) normalizedAllowed.add('CAPTAIN');
+  if (normalizedAllowed.has('CAPTAIN')) normalizedAllowed.add('DRIVER');
+  if (normalizedAllowed.has('ADMIN')) {
+    normalizedAllowed.add('SUPER_ADMIN');
+    normalizedAllowed.add('SUPERADMIN');
+  }
+
   return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    const role = req.userRole || 'driver';
-    if (!allowedRoles.includes(role)) {
+    const role = String(req.userRole || 'driver').toUpperCase();
+    if (!normalizedAllowed.has(role)) {
       return res.status(403).json({
         success: false,
-        message: `Forbidden: Access denied. Required role in [${allowedRoles.join(', ')}], but your role is '${role}'.`
+        message: `Forbidden: Access denied. Required role in [${allowedRoles.join(', ')}], but your role is '${req.userRole || role}'.`
       });
     }
     next();

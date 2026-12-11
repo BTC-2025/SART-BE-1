@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../prisma';
 import { addBusinessNotification } from './business.routes';
+import { emitOrderEvent, normalizeRentalToUnified } from '../services/unifiedOrderHelper';
 import { slugify, KATPADI_SEED_VEHICLES, INITIAL_RENTAL_VEHICLES } from './rental.seed';
 
 const router = Router();
@@ -882,25 +883,28 @@ router.post('/bookings', async (req: Request, res: Response) => {
 
     console.log(`📋 [NEW RENTAL BOOKING CREATED]: ${bookingId} for ${vehicleName} by ${customerName}`);
 
+    const responseBooking = created && created.length > 0 ? {
+      ...created[0],
+      ownerName,
+      ownerPhone,
+      ownerLocation
+    } : {
+      id,
+      bookingId,
+      vehicleName,
+      customerName,
+      totalAmount,
+      ownerName,
+      ownerPhone,
+      ownerLocation
+    };
+    emitOrderEvent('order:created', normalizeRentalToUnified(responseBooking));
+
     res.status(201).json({
       success: true,
       message: 'Rental booking successfully confirmed',
       bookingStatus: 'ALREADY_BOOKED',
-      data: created && created.length > 0 ? {
-        ...created[0],
-        ownerName,
-        ownerPhone,
-        ownerLocation
-      } : {
-        id,
-        bookingId,
-        vehicleName,
-        customerName,
-        totalAmount,
-        ownerName,
-        ownerPhone,
-        ownerLocation
-      }
+      data: responseBooking
     });
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message });
@@ -922,6 +926,9 @@ router.patch('/bookings/:id/status', async (req: Request, res: Response) => {
     `, status || 'Vehicle Handed Over', id, id);
 
     const updated: any[] = await prismaAny.$queryRawUnsafe('SELECT * FROM RentalBooking WHERE id = ? OR bookingId = ? LIMIT 1;', id, id);
+    if (updated && updated.length > 0) {
+      emitOrderEvent('order:updated', normalizeRentalToUnified(updated[0]));
+    }
 
     res.json({
       success: true,

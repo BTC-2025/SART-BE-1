@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { prisma } from '../prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { io } from '../server';
+import { emitOrderEvent, normalizeBookingToUnified } from '../services/unifiedOrderHelper';
 
 const router = Router();
 
@@ -168,6 +169,8 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       console.warn('[Socket.io] New booking broadcast warning:', sockErr);
     }
 
+    emitOrderEvent('order:created', normalizeBookingToUnified(booking));
+
     res.status(201).json({
       success: true,
       message: 'Booking created successfully',
@@ -193,6 +196,8 @@ router.patch('/:id/status', async (req: AuthenticatedRequest, res: Response) => 
       where: { id },
       data: { status }
     });
+
+    emitOrderEvent('order:updated', normalizeBookingToUnified(updated));
 
     res.json({ success: true, data: updated });
   } catch (error: any) {

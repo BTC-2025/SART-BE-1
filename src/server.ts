@@ -22,6 +22,8 @@ import fuelPricesRoutes from './routes/fuelPrices.routes';
 import vehicleCatalogRoutes from './routes/vehicleCatalog.routes';
 import sparesRoutes from './routes/spares.routes';
 import mechanicRoutes from './mechanics/mechanic.routes';
+import unifiedOrdersRoutes from './routes/unifiedOrders.routes';
+import { captainAuthRouter, adminCaptainsRouter, rideBookHandler } from './routes/captainAccount.routes';
 import { busRoutes } from './buses';
 import { trainRoutes } from './trains';
 import { flightRoutes } from './flights';
@@ -151,6 +153,10 @@ app.use('/api/fuel-prices', fuelPricesRoutes);
 app.use('/api/vehicles', vehicleCatalogRoutes);
 app.use('/api/spares', sparesRoutes);
 app.use('/api/mechanics', mechanicRoutes);
+app.use('/api/orders', unifiedOrdersRoutes);
+app.use('/api/captain', captainAuthRouter);
+app.use('/api/admin/captains', adminCaptainsRouter);
+app.post('/api/rides/book', rideBookHandler);
 
 
 // User Profile & Account Settings APIs (Photo upload, Mobile, Password, Basic Info)

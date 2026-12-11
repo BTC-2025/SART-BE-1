@@ -3,6 +3,7 @@ import { prisma } from '../prisma';
 import { redis } from '../redis';
 import { AuthenticatedRequest, verifyJwtToken, authorizeRole, signCaptainToken } from '../middleware/auth';
 import { io } from '../server';
+import { emitOrderEvent, normalizeBookingToUnified } from '../services/unifiedOrderHelper';
 
 const router = Router();
 
@@ -467,8 +468,11 @@ router.get(
           dropLoc: b.dropLoc || 'MG Road Metro Station',
           dropAddress: parsedExtra.dropAddress || b.dropLoc || 'MG Road, Shivaji Nagar, Bengaluru',
           extraBadge: parsedExtra.extraBadge || 'Live User Booking',
-          customerName: b.user?.name || 'SART User',
-          customerPhone: b.user?.phone || '+91 98840 12345',
+          customerName:
+            parsedExtra.riderName ||
+            parsedExtra.customerName ||
+            (b.user?.name && b.user.name.toLowerCase() !== 'alex carter' ? b.user.name : 'Customer'),
+          customerPhone: parsedExtra.riderPhone || parsedExtra.customerPhone || b.user?.phone || '+91 98840 12345',
           paymentMode: parsedExtra.paymentMode || 'Online / Cash',
           userLat: parsedExtra.userLat || 13.0827,
           userLng: parsedExtra.userLng || 80.2755,
@@ -690,6 +694,8 @@ router.post(
           status: 'Accepted',
           captain: captainInfo
         });
+
+        emitOrderEvent('order:updated', normalizeBookingToUnified(updatedBooking));
       } catch (sockErr) {
         console.warn('[Socket.io] Accept broadcast error:', sockErr);
       }
@@ -863,13 +869,15 @@ router.post(
       };
 
       // 1. Update Booking to Completed
-      await prisma.booking.update({
+      const completedBooking = await prisma.booking.update({
         where: { id: orderId },
         data: {
           status: 'Completed',
           extraData: JSON.stringify(updatedExtra)
         }
       });
+
+      emitOrderEvent('order:updated', normalizeBookingToUnified(completedBooking));
 
       // Socket broadcast
       try {
