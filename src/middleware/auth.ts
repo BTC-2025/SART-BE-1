@@ -112,7 +112,7 @@ export const userContextMiddleware = async (
 
     const headerUserId = req.headers['x-user-id'] as string;
     let user;
-    if (headerUserId) {
+    if (headerUserId && /^[0-9a-fA-F]{24}$/.test(headerUserId)) {
       user = await prisma.user.findUnique({ where: { id: headerUserId } });
     }
 
@@ -121,7 +121,6 @@ export const userContextMiddleware = async (
         where: { email: 'demo@sart.com' },
         update: {},
         create: {
-          id: 'user-sart-demo',
           email: 'demo@sart.com',
           name: 'Sai',
           phone: '+91 98765 43210',

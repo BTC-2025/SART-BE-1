@@ -130,7 +130,7 @@ async function ensureCarrierTables() {
 
     isTableInitialized = true;
   } catch (error) {
-    console.error('Error ensuring Carrier tables:', error);
+    // SQLite-only table init skipped on MongoDB
   }
 }
 

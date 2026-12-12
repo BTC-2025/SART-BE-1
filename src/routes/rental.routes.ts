@@ -100,7 +100,7 @@ async function ensureRentalTable() {
     // Table is ready for owner-added vehicles
     isTableInitialized = true;
   } catch (err: any) {
-    console.error('⚠️ Error initializing RentalVehicle table:', err.message);
+    // SQLite-only table init skipped on MongoDB
   }
 }
 

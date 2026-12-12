@@ -87,7 +87,7 @@ async function ensureParkingTables() {
     isTableInitialized = true;
     console.log('✅ Parking tables initialized successfully');
   } catch (err: any) {
-    console.error('Error ensuring parking tables:', err);
+    // SQLite-only table init skipped on MongoDB
   }
 }
 

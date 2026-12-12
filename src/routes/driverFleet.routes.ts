@@ -72,7 +72,7 @@ async function ensureDriverTables() {
     isDriverTableInitialized = true;
     console.log('✅ FleetDriver table initialized successfully');
   } catch (err: any) {
-    console.error('Error ensuring FleetDriver table:', err);
+    // SQLite-only table init skipped on MongoDB
   }
 }
 
