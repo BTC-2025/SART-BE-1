@@ -504,4 +504,36 @@ router.delete('/branches/:id/vehicles/:vehicleId', (req: Request, res: Response)
   res.json({ success: true, message: 'Vehicle removed from branch' });
 });
 
+router.post('/cleanup-owner', async (req: Request, res: Response) => {
+  try {
+    const { email, phone, id } = req.body || {};
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPhone = String(phone || '').trim();
+    const cleanId = String(id || '').trim();
+
+    if (cleanEmail || cleanPhone || cleanId) {
+      await prisma.$executeRawUnsafe(
+        `DELETE FROM RentalVehicle WHERE LOWER(COALESCE(ownerEmail,'')) = ? OR COALESCE(ownerPhone,'') = ? OR COALESCE(partnerId,'') = ?`,
+        cleanEmail, cleanPhone, cleanId
+      ).catch(() => {});
+      await prisma.$executeRawUnsafe(
+        `DELETE FROM Driver WHERE LOWER(COALESCE(ownerEmail,'')) = ? OR COALESCE(phone,'') = ? OR COALESCE(partnerId,'') = ?`,
+        cleanEmail, cleanPhone, cleanId
+      ).catch(() => {});
+      await prisma.$executeRawUnsafe(
+        `DELETE FROM FleetDriver WHERE COALESCE(businessId,'') = ? OR COALESCE(ownerPhone,'') = ?`,
+        cleanId, cleanPhone
+      ).catch(() => {});
+      await prisma.$executeRawUnsafe(
+        `DELETE FROM ParkingSpot WHERE LOWER(COALESCE(ownerEmail,'')) = ? OR COALESCE(ownerPhone,'') = ? OR COALESCE(partnerId,'') = ?`,
+        cleanEmail, cleanPhone, cleanId
+      ).catch(() => {});
+    }
+
+    return res.status(200).json({ success: true, message: 'Owner vehicles/drivers/parkings cleaned up' });
+  } catch (err: any) {
+    return res.status(200).json({ success: false, message: err?.message });
+  }
+});
+
 export default router;
