@@ -101,11 +101,11 @@ router.get('/spots', async (req: Request, res: Response) => {
     const params: any[] = [];
 
     if (businessId) {
-      query += ` AND businessId = ?`;
-      params.push(String(businessId));
+      query += ` AND (businessId = ? OR partnerId = ?)`;
+      params.push(String(businessId), String(businessId));
     } else if (ownerPhone) {
-      query += ` AND ownerPhone = ?`;
-      params.push(String(ownerPhone));
+      query += ` AND (ownerPhone = ? OR primaryMobile = ?)`;
+      params.push(String(ownerPhone), String(ownerPhone));
     }
 
     if (city && city !== 'All') {
@@ -190,7 +190,7 @@ router.post('/spots', async (req: Request, res: Response) => {
     const data = req.body;
     const id = data.id || `PRK-${Date.now()}`;
     const spotName = data.spotName || 'Commercial Parking Yard';
-    const businessId = data.businessId || data.ownerId || null;
+    const businessId = data.businessId || data.ownerId || data.partnerId || null;
     const partnerId = data.partnerId || businessId || 'partner_1';
     const ownerName = data.ownerName || 'SART Parking Partner';
     const ownerPhone = data.ownerPhone || data.primaryMobile || null;
@@ -266,7 +266,7 @@ router.put('/spots/:id', async (req: Request, res: Response) => {
     const { id } = req.params;
     const data = req.body;
     const spotName = data.spotName || 'Commercial Parking Yard';
-    const businessId = data.businessId || data.ownerId || null;
+    const businessId = data.businessId || data.ownerId || data.partnerId || null;
     const partnerId = data.partnerId || businessId || 'partner_1';
     const ownerName = data.ownerName || 'SART Parking Partner';
     const ownerPhone = data.ownerPhone || data.primaryMobile || null;

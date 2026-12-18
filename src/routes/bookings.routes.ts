@@ -3,6 +3,7 @@ import { prisma } from '../prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { io } from '../server';
 import { emitOrderEvent, normalizeBookingToUnified } from '../services/unifiedOrderHelper';
+import { applyRidePassDiscount, recordRidePassAudit } from './ridePass.routes';
 
 const router = Router();
 
@@ -69,7 +70,22 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       });
     }
 
-    const numCost = Number(cost);
+    let bookingExtraObj: any = {};
+    try {
+      if (typeof extraData === 'object' && extraData !== null) {
+        bookingExtraObj = { ...extraData };
+      } else if (typeof extraData === 'string' && extraData.trim()) {
+        bookingExtraObj = JSON.parse(extraData);
+      }
+    } catch (e) { }
+
+    const baseCost = Number(cost);
+    const rideVehicleType = String(subType || bookingExtraObj?.vehicleType || 'BIKE').toUpperCase();
+    const passDiscount =
+      String(type).toLowerCase() === 'ride'
+        ? await applyRidePassDiscount(userId, rideVehicleType, baseCost)
+        : { finalFare: baseCost, originalFare: baseCost, discountApplied: 0, passUsedId: null, discountPercentSnapshot: 0 };
+    const numCost = passDiscount.finalFare;
 
     // If payment via wallet is chosen, verify and deduct balance
     if (deductWallet) {
@@ -98,14 +114,6 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       });
     }
 
-    let bookingExtraObj: any = {};
-    try {
-      if (typeof extraData === 'object' && extraData !== null) {
-        bookingExtraObj = { ...extraData };
-      } else if (typeof extraData === 'string' && extraData.trim()) {
-        bookingExtraObj = JSON.parse(extraData);
-      }
-    } catch (e) { }
     // Ensure 100% sync: use the rider's generated OTP if sent, or generate one
     const generatedRideOtp = bookingExtraObj.otp || Math.floor(1000 + Math.random() * 9000).toString();
     bookingExtraObj.otp = generatedRideOtp;
@@ -126,6 +134,19 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
         status: 'Active'
       }
     });
+
+    if (passDiscount.passUsedId) {
+      await recordRidePassAudit({
+        rideBookingId: booking.id,
+        userId,
+        vehicleType: rideVehicleType,
+        passUsedId: passDiscount.passUsedId,
+        discountPercentSnapshot: passDiscount.discountPercentSnapshot,
+        originalFare: passDiscount.originalFare,
+        discountApplied: passDiscount.discountApplied,
+        finalFare: numCost,
+      });
+    }
 
     console.log('[Ride Booking] Generated OTP for customer:', generatedRideOtp, 'Booking ID:', booking.id);
 

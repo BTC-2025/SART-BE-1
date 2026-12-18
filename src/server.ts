@@ -31,6 +31,7 @@ import { healthRoutes } from './monitoring';
 import { setupSocketHandlers } from './sockets/ride.socket';
 import supportAgentRoutes from './routes/supportAgentRoutes';
 import businessVehiclesRoutes from './routes/businessVehiclesRoutes';
+import ridePassRoutes from './routes/ridePass.routes';
 
 dotenv.config();
 
@@ -160,6 +161,7 @@ app.use('/api/captain', captainAuthRouter);
 app.use('/api/admin/captains', adminCaptainsRouter);
 app.use('/api/support-agent', supportAgentRoutes);
 app.use('/api/business/vehicles-catalog', businessVehiclesRoutes);
+app.use('/api/ride-pass', ridePassRoutes);
 app.post('/api/rides/book', rideBookHandler);
 
 

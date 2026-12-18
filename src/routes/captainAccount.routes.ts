@@ -7,6 +7,7 @@ import { io } from '../server';
 import { JWT_SECRET as CAPTAIN_JWT_SECRET, signCaptainToken } from '../middleware/auth';
 import { ensureUnifiedOrderTable } from './unifiedOrders.routes';
 import { emitOrderEvent, normalizeUnifiedOrderRow } from '../services/unifiedOrderHelper';
+import { applyRidePassDiscount, recordRidePassAudit } from './ridePass.routes';
 
 const prismaAny = prisma as any;
 const PORTAL_JWT_SECRET = process.env.JWT_SECRET || 'sart_super_secret_jwt_key_2026';
@@ -358,7 +359,9 @@ export const rideBookHandler = async (req: Request, res: Response) => {
     const orderNumber = `RID-${String(Date.now()).slice(-6)}`;
     const pickupLocation = String(body.pickupLocation || body.pickupLoc || 'Pickup');
     const dropLocation = String(body.dropLocation || body.dropLoc || 'Destination');
-    const totalAmount = Number(body.totalAmount || body.fare || body.cost || 0);
+    const baseFare = Number(body.totalAmount || body.fare || body.cost || 0);
+    const passDiscount = await applyRidePassDiscount(customerId, vehicleCategory, baseFare);
+    const totalAmount = passDiscount.finalFare;
     const serviceDetails = {
       vehicleCategory,
       pickupLocation,
@@ -387,6 +390,19 @@ export const rideBookHandler = async (req: Request, res: Response) => {
     const rows: any[] = await prismaAny.$queryRawUnsafe(`SELECT * FROM UnifiedOrder WHERE id = ? LIMIT 1;`, id);
     const order = normalizeUnifiedOrderRow(rows[0]);
 
+    if (passDiscount.passUsedId) {
+      await recordRidePassAudit({
+        rideBookingId: id,
+        userId: customerId,
+        vehicleType: vehicleCategory,
+        passUsedId: passDiscount.passUsedId,
+        discountPercentSnapshot: passDiscount.discountPercentSnapshot,
+        originalFare: passDiscount.originalFare,
+        discountApplied: passDiscount.discountApplied,
+        finalFare: totalAmount,
+      });
+    }
+
     emitOrderEvent('order:created', order);
     try {
       io.to(`captains_approved_${vehicleCategory}`).emit('ride:new_request', order);
@@ -395,7 +411,7 @@ export const rideBookHandler = async (req: Request, res: Response) => {
       /* ignore */
     }
 
-    res.status(201).json({ success: true, order });
+    res.status(201).json({ success: true, order, finalFare: totalAmount });
   } catch (err: any) {
     console.error('[rides/book] error:', err);
     res.status(500).json({ success: false, message: err.message });
