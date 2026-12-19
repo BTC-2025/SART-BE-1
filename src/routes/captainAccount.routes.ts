@@ -318,6 +318,103 @@ adminCaptainsRouter.patch('/:id/status', async (req: Request, res: Response) => 
   }
 });
 
+// GET /api/captain/rides/available
+captainAuthRouter.get('/rides/available', async (req: Request, res: Response) => {
+  try {
+    const vehicleFilter = String(req.query.vehicleType || req.query.category || '').toLowerCase();
+    const dbBookings = await prisma.booking.findMany({
+      where: {
+        type: 'ride',
+        status: { in: ['Active', 'searching'] },
+      },
+      include: { user: true },
+      orderBy: { dateTime: 'desc' },
+      take: 25,
+    });
+
+    const rides = dbBookings
+      .map((b) => {
+        let parsedExtra: any = {};
+        try {
+          if (b.extraData) parsedExtra = JSON.parse(b.extraData);
+        } catch {
+          /* ignore */
+        }
+        const vt = String(b.subType || parsedExtra.vehicleType || 'bike').toLowerCase();
+        return {
+          id: b.id,
+          rideId: b.id,
+          vehicleType: vt,
+          category: vt.charAt(0).toUpperCase() + vt.slice(1),
+          fare: b.cost || 0,
+          finalFare: b.cost || 0,
+          bonus: parsedExtra.bonus || 10,
+          pickupDist: parsedExtra.pickupDist || '1.2 km',
+          pickupTime: parsedExtra.pickupTime || '4 mins',
+          pickupLoc: b.pickupLoc || 'Pickup',
+          pickup: b.pickupLoc || 'Pickup',
+          dropLoc: b.dropLoc || 'Drop',
+          drop: b.dropLoc || 'Drop',
+          customerName: parsedExtra.riderName || parsedExtra.customerName || b.user?.name || 'Customer',
+          customerPhone: parsedExtra.riderPhone || parsedExtra.customerPhone || b.user?.phone || '+91 98840 12345',
+          otp: parsedExtra.otp || '1234',
+          status: b.status,
+          isLiveDbBooking: true,
+        };
+      })
+      .filter((r) => !vehicleFilter || vehicleFilter === 'all' || r.vehicleType === vehicleFilter);
+
+    res.json({ success: true, rides });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// PATCH /api/captain/rides/:rideId/accept (Atomic accept lock)
+captainAuthRouter.patch('/rides/:rideId/accept', async (req: Request, res: Response) => {
+  try {
+    const rideId = String(req.params.rideId || '');
+    const existing = await prisma.booking.findUnique({ where: { id: rideId } });
+    if (!existing || !['Active', 'searching'].includes(existing.status)) {
+      return res.status(409).json({ success: false, message: 'Ride already taken or cancelled' });
+    }
+
+    let existingExtra: any = {};
+    try {
+      if (existing.extraData) existingExtra = JSON.parse(existing.extraData);
+    } catch {
+      /* ignore */
+    }
+
+    const updated = await prisma.booking.update({
+      where: { id: rideId },
+      data: {
+        status: 'Accepted',
+        extraData: JSON.stringify({
+          ...existingExtra,
+          captainAccepted: true,
+          captainId: req.body?.captainId || 'captain_1',
+          captainName: req.body?.captainName || 'SART Captain',
+          acceptedAt: new Date().toISOString(),
+        }),
+      },
+    });
+
+    const vt = String(existing.subType || existingExtra.vehicleType || 'bike').toLowerCase();
+    try {
+      io.to(`captains_${vt}`).emit('ride_taken', { rideId });
+      io.emit('RIDE_CLAIMED', { rideId, bookingId: rideId });
+      io.to(`booking_${rideId}`).emit('ride_accepted', { ride: updated });
+    } catch {
+      /* ignore */
+    }
+
+    res.json({ success: true, ride: updated });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // POST /api/rides/book (Strict USER-only ride booking targeting captains_approved_<vehicleCategory>)
 export const rideBookHandler = async (req: Request, res: Response) => {
   await ensureUnifiedOrderTable();

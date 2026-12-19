@@ -24,7 +24,11 @@ router.get(
       });
 
       let todayEarnings = 0;
-      const todayDateStr = new Date().toISOString().split('T')[0];
+      let yesterdayEarnings = 0;
+      let totalEarnings = 0;
+      const now = new Date();
+      const todayDateStr = now.toISOString().split('T')[0];
+      const yesterdayDateStr = new Date(now.getTime() - 86400000).toISOString().split('T')[0];
 
       // Filter bookings specific to this registered captain if phone/id/name provided
       const filteredBookings = completedBookings.filter((b) => {
@@ -58,9 +62,12 @@ router.get(
         } catch (e) { }
 
         const earned = extra.earnedAmount || (b.cost + (extra.bonus || 10));
+        totalEarnings += earned;
         const bookingDate = (extra.completedAt || b.updatedAt.toISOString()).split('T')[0];
         if (bookingDate === todayDateStr) {
           todayEarnings += earned;
+        } else if (bookingDate === yesterdayDateStr) {
+          yesterdayEarnings += earned;
         }
 
         if (!dailyBreakdown[bookingDate]) {
@@ -93,6 +100,8 @@ router.get(
       res.json({
         success: true,
         todayEarnings,
+        yesterdayEarnings,
+        totalEarnings,
         totalCompletedRides: filteredBookings.length,
         completedList,
         dailyHistory

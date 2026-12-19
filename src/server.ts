@@ -55,7 +55,7 @@ app.use(cors({
   origin: ['http://localhost:3005', 'http://localhost:3007', 'http://localhost:3000', 'http://127.0.0.1:3005', 'http://127.0.0.1:3007'],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-user-id', 'x-portal-role']
 }));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));

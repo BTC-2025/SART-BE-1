@@ -82,7 +82,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     const baseCost = Number(cost);
     const rideVehicleType = String(subType || bookingExtraObj?.vehicleType || 'BIKE').toUpperCase();
     const passDiscount =
-      String(type).toLowerCase() === 'ride'
+      String(type).toLowerCase() === 'ride' && !bookingExtraObj?.ridePassApplied
         ? await applyRidePassDiscount(userId, rideVehicleType, baseCost)
         : { finalFare: baseCost, originalFare: baseCost, discountApplied: 0, passUsedId: null, discountPercentSnapshot: 0 };
     const numCost = passDiscount.finalFare;
@@ -160,17 +160,22 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       const cat = (booking.subType || parsedExtra.vehicleType || 'Bike');
       const formattedCat = cat.charAt(0).toUpperCase() + cat.slice(1);
 
-      io.emit('new_incoming_ride', {
+      const ridePayload = {
         id: booking.id,
+        rideId: booking.id,
+        vehicleType: String(cat).toLowerCase(),
         category: formattedCat,
         fare: booking.cost,
+        finalFare: booking.cost,
         bonus: parsedExtra.bonus || 10,
         pickupDist: parsedExtra.pickupDist || '0.8 km',
         pickupTime: parsedExtra.pickupTime || '3 mins',
         pickupLoc: booking.pickupLoc || 'Current User GPS Location',
+        pickup: booking.pickupLoc || 'Current User GPS Location',
         pickupAddress: parsedExtra.pickupAddress || booking.pickupLoc || 'Pickup Location',
         dropDist: parsedExtra.distanceKm ? `${parsedExtra.distanceKm} km` : '3.8 km',
         dropLoc: booking.dropLoc || 'Selected Destination',
+        drop: booking.dropLoc || 'Selected Destination',
         dropAddress: parsedExtra.dropAddress || booking.dropLoc || 'Destination Location',
         extraBadge: parsedExtra.extraBadge || 'Live: User Booking',
         customerName: parsedExtra.riderName || parsedExtra.customerName || 'Sai',
@@ -185,7 +190,9 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
         rideStage: 'pickup',
         status: booking.status,
         isLiveDbBooking: true
-      });
+      };
+      io.emit('new_incoming_ride', ridePayload);
+      io.to(`captains_${String(cat).toLowerCase()}`).emit('new_ride_request', ridePayload);
     } catch (sockErr) {
       console.warn('[Socket.io] New booking broadcast warning:', sockErr);
     }

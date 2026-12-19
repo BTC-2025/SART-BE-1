@@ -67,6 +67,14 @@ export const setupSocketHandlers = (io: SocketIOServer) => {
       },
     );
 
+    // Captain online room join by lowercase vehicleType (captains_bike, captains_auto, captains_car)
+    socket.on('captain_online', ({ captainId, vehicleType }: { captainId?: string; vehicleType?: string }) => {
+      const vt = String(vehicleType || 'bike').toLowerCase();
+      const room = `captains_${vt}`;
+      socket.join(room);
+      console.log(`Captain ${captainId || socket.id} joined ${room}`);
+    });
+
     // Join room for specific booking or ride
     socket.on('join_booking', (bookingId: string) => {
       socket.join(`booking_${bookingId}`);

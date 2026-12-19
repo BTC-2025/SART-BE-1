@@ -85,7 +85,20 @@ router.post('/topup', async (req: AuthenticatedRequest, res: Response) => {
 // POST /api/wallet/withdraw - Captain withdraws earnings to bank / UPI
 router.post('/withdraw', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { amount, phone, captainId, paymentMethod = 'UPI', upiId, bankAccountNumber, ifscCode } = req.body;
+    const {
+      amount,
+      phone,
+      captainId,
+      name,
+      paymentMethod = 'UPI',
+      upiId,
+      bankAccountNumber,
+      accountNumber,
+      ifscCode,
+      ifsc,
+    } = req.body;
+    const resolvedAccount = String(bankAccountNumber || accountNumber || '').trim();
+    const resolvedIfsc = String(ifscCode || ifsc || '').trim().toUpperCase();
     const numAmount = Number(amount);
 
     if (!numAmount || numAmount <= 0) {
@@ -96,13 +109,23 @@ router.post('/withdraw', async (req: AuthenticatedRequest, res: Response) => {
     let user = null;
     const cleanPhone = phone ? String(phone).replace(/\D/g, '') : '';
     if (captainId) {
-      user = await prisma.user.findUnique({ where: { id: captainId } });
+      user = await prisma.user.findUnique({ where: { id: String(captainId) } });
     }
     if (!user && cleanPhone) {
       user = await prisma.user.findFirst({
         where: {
           phone: { contains: cleanPhone }
         }
+      });
+    }
+    if (!user && captainId) {
+      user = await prisma.user.create({
+        data: {
+          id: String(captainId),
+          name: name || 'SART Captain',
+          role: 'driver',
+          wallet: { create: { balance: 0, points: 0, cashback: 0 } },
+        },
       });
     }
     if (!user && req.userId) {
@@ -131,7 +154,10 @@ router.post('/withdraw', async (req: AuthenticatedRequest, res: Response) => {
     });
 
     // Record withdrawal transaction
-    const destinationDesc = paymentMethod === 'UPI' ? `UPI (${upiId || 'Linked UPI'})` : `Bank A/C (${bankAccountNumber ? bankAccountNumber.slice(-4) : 'Primary'})`;
+    const destinationDesc =
+      paymentMethod === 'UPI'
+        ? `UPI (${upiId || 'Linked UPI'})`
+        : `Bank A/C (XXXX${resolvedAccount ? resolvedAccount.slice(-4) : '0000'}${resolvedIfsc ? ` • ${resolvedIfsc}` : ''})`;
     const tx = await prisma.transaction.create({
       data: {
         userId: user.id,
@@ -148,7 +174,7 @@ router.post('/withdraw', async (req: AuthenticatedRequest, res: Response) => {
       message: `₹${numAmount} successfully withdrawn to ${destinationDesc}!`,
       data: {
         wallet: updatedWallet,
-        transaction: tx
+        transaction: { ...tx, captainId: user.id }
       }
     });
   } catch (error: any) {
@@ -161,6 +187,7 @@ router.get('/captain', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const queryPhone = req.query.phone ? String(req.query.phone).replace(/\D/g, '') : '';
     const queryCaptainId = req.query.captainId ? String(req.query.captainId) : '';
+    const queryName = req.query.name ? String(req.query.name).trim().toLowerCase() : '';
 
     let user = null;
     if (queryCaptainId) {
@@ -171,6 +198,16 @@ router.get('/captain', async (req: AuthenticatedRequest, res: Response) => {
         where: {
           phone: { contains: queryPhone }
         }
+      });
+    }
+    if (!user && queryCaptainId) {
+      user = await prisma.user.create({
+        data: {
+          id: queryCaptainId,
+          name: req.query.name ? String(req.query.name) : 'SART Captain',
+          role: 'driver',
+          wallet: { create: { balance: 0, points: 0, cashback: 0 } },
+        },
       });
     }
     if (!user && req.userId) {
@@ -204,6 +241,38 @@ router.get('/captain', async (req: AuthenticatedRequest, res: Response) => {
       orderBy: { date: 'desc' },
       take: 50
     });
+
+    // Sync wallet balance from completed ride earnings if wallet is empty with no prior withdrawals
+    if (wallet.balance === 0 && transactions.length === 0 && (queryPhone || queryCaptainId || queryName)) {
+      const completed = await prisma.booking.findMany({
+        where: { type: 'ride', status: 'Completed' },
+      });
+      let earnedTotal = 0;
+      for (const b of completed) {
+        let extra: any = {};
+        try {
+          if (b.extraData) extra = JSON.parse(b.extraData);
+        } catch {
+          /* ignore */
+        }
+        const bPhone = extra.captainPhone ? String(extra.captainPhone).replace(/\D/g, '') : '';
+        const bId = extra.captainId ? String(extra.captainId) : '';
+        const bName = extra.captainName ? String(extra.captainName).trim().toLowerCase() : '';
+        const matches =
+          (queryPhone && bPhone && (bPhone.includes(queryPhone) || queryPhone.includes(bPhone))) ||
+          (queryCaptainId && bId && bId === queryCaptainId) ||
+          (queryName && bName && bName.includes(queryName));
+        if (matches) {
+          earnedTotal += Number(extra.earnedAmount || (b.cost + (extra.bonus || 10)));
+        }
+      }
+      if (earnedTotal > 0) {
+        wallet = await prisma.wallet.update({
+          where: { userId: user.id },
+          data: { balance: earnedTotal },
+        });
+      }
+    }
 
     res.json({
       success: true,
